@@ -10,7 +10,7 @@
         overrideRequiredPermissionsForUpdate: { type: [Array, String], default: () => [] },
         checkForPermissions: { type: Boolean, default: false },
         isNested: { type: Boolean, default: false },
-    })
+    });
 
     const routeName       = inject('routeName');
     const routePrefixName = inject('routePrefixName');
