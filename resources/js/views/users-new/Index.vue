@@ -1,8 +1,9 @@
 <script setup>
     import { reactive, ref, watch, computed, provide, onBeforeMount, onMounted } from 'vue';
-    import { onBeforeRouteUpdate, useRoute } from 'vue-router';
+    import { onBeforeRouteUpdate, useRouter, useRoute } from 'vue-router';
     import { index } from '@/composables/useIndex';
 
+    import FormIndex from '@/components/new/FormIndex.vue';
     import Header from '@/components/new/Header.vue';
     import FormTitle from '@/components/new/FormTitle.vue';
     import DataTable from '@/components/new/DataTable.vue';
@@ -31,7 +32,10 @@
         convertDate,
         convertYearOnly,
         convertDateNoYear,
-        convertDateTime
+        convertDateTime,
+        overrideRequiredPermissionsForView,
+        additionalRequiredPermissionsForView,
+        checkForPermissions,
     } = composableUseIndex;
 
     apiPath.value = '/api/users';
@@ -41,10 +45,18 @@
     const route = useRoute();
 
     const action        = ref('View');
+    const moduleName    = ref('Management');
     const singularName  = ref('User');
     const pluralName    = ref('Users');
     const title         = ref('Users');
     const dataAttribute = ref('users');
+
+    const checkForCustomPermissions = ref(false);
+    const showAssignRolesForUsersPermission = ref(false);
+    const requiredPermissionsForAssignRolesForUsers = ref([
+        'full-access-and-permissions',
+        'assign-roles-users'
+    ]);
 
     /**
      * Column names are field from the table/model, BUT they have additional data for display
@@ -64,47 +76,33 @@
     // Provide for all child components
     provide('routeName', routeName);
     provide('routePrefixName', routePrefixName);
+    provide('moduleName', moduleName);
     provide('singularName', singularName);
     provide('pluralName', pluralName);
     provide('title', title);
     provide('dataAttribute', dataAttribute);
     provide('columnNames', columnNames);
     provide('fieldNames', fieldNames);
+    provide('getData', getData);
     provide('data', data);
+    provide('overrideRequiredPermissionsForView', overrideRequiredPermissionsForView);
+    provide('additionalRequiredPermissionsForView', additionalRequiredPermissionsForView);
+    provide('checkForPermissions', checkForPermissions);
 
-    const checkForCustomPermissions = ref(false);
-    const showAssignRolesForUsersPermission = ref(false);
+    provide('checkForCustomPermissions', checkForCustomPermissions);
+    provide('showAssignRolesForUsersPermission', showAssignRolesForUsersPermission);
+    provide('requiredPermissionsForAssignRolesForUsers', requiredPermissionsForAssignRolesForUsers);
 
-    const requiredPermissionsForAssignRolesForUsers = [
-        'full-access-and-permissions',
-        'assign-roles-users'
-    ];
+    onBeforeMount(() => {
+        if (checkForCustomPermissions.value) {
+            const requiredPermissions = (Array.isArray(requiredPermissionsForAssignRolesForUsers)) ? requiredPermissionsForAssignRolesForUsers : [requiredPermissionsForAssignRolesForUsers];
 
-    const fetchData = (query, perPage) => {
-        getData({
-            page: query.page,
-            per_page: perPage,
-            order_by: query.order_by,
-            order_by_field_name: query.order_by_field_name,
-            only_trashed: query.only_trashed,
-            with_trashed: query.with_trashed,
-            is_strict: query.is_strict,
-            ...query
-        }, dataAttribute.value);
-    };
+            const hasPermission = requiredPermissions.some(permission => userPermissions.value.includes(permission));
 
-    onMounted(() => {
-        fetchData(
-            route.query,
-            route.query.per_page ?? 15
-        );
-    });
-
-    onBeforeRouteUpdate((to, from) => {
-        fetchData(
-            to.query,
-            data.value?.meta?.per_page ?? 15
-        );
+            if (! hasPermission) {
+                showAssignRolesForUsersPermission.value = false;
+            }
+        }
     });
 
     watch(data, (newData) => {
@@ -133,48 +131,30 @@
         //     }
         // });
     });
-
-    const hasData = computed(() => 
-        data.value && data?.[dataAttribute]?.length > 0
-    );
-
-    onBeforeMount(() => {
-        if (checkForCustomPermissions.value) {
-            const requiredPermissions = (Array.isArray(requiredPermissionsForAssignRolesForUsers)) ? requiredPermissionsForAssignRolesForUsers : [requiredPermissionsForAssignRolesForUsers];
-
-            const hasPermission = requiredPermissions.some(permission => userPermissions.value.includes(permission));
-
-            if (! hasPermission) {
-                showAssignRolesForUsersPermission.value = false;
-            }
-        }
-    });
 </script>
 
 <template>
-    <main class="w-full px-4 py-5 sm:px-6 sm:py-6 lg:px-7 lg:py-7">
-        <div class="mx-auto w-full max-w-[1800px] space-y-5 lg:space-y-6">
-            <Header />
+    <FormIndex>
+        <Header />
 
-            <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <FormTitle />
+        <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <FormTitle />
 
-                <DataTable>
-                    <template #thead>
-                        <DataTableHeader />
-                    </template>
+            <DataTable>
+                <template #thead>
+                    <DataTableHeader />
+                </template>
 
-                    <template #tbody>
-                        <DataTableRow />
-                    </template>
+                <template #tbody>
+                    <DataTableRow />
+                </template>
 
-                    <template #mobile>
-                        <DataTableMobileRow />
-                    </template>
-                </DataTable>
+                <template #mobile>
+                    <DataTableMobileRow />
+                </template>
+            </DataTable>
 
-                <Pagination />
-            </section>
-        </div>
-    </main>
+            <Pagination />
+        </section>
+    </FormIndex>
 </template>
