@@ -2,19 +2,6 @@
     import { computed, ref, watch, toRaw, inject } from 'vue';
     import { useRouter, useRoute } from 'vue-router';
 
-    // defineProps({
-    //     currentPage: { type: Number, required: true },
-    //     perPage: { type: Number, required: true },
-    //     totalPages: { type: Number, required: true },
-    //     pageNumbers: { type: Array, required: true },
-    //     rangeStart: { type: Number, required: true },
-    //     rangeEnd: { type: Number, required: true }
-    // })
-    
-    // const emit = defineEmits(['update:per-page', 'go-to-page'])
-    // const updatePerPage = (event) => emit('update:per-page', Number(event.target.value))
-    // const goToPage = (page) => emit('go-to-page', page)
-
     const routeName       = inject('routeName');
     const routePrefixName = inject('routePrefixName');
     const title           = inject('title');
@@ -27,92 +14,81 @@
     const router = useRouter();
     const route = useRoute();
 
-    const pageNumbers = ref([]);
-
-    watch(data, (newData) => {
-        if (newData[dataAttribute.value].length == 0) {
-            return;
-        }
-
-        const total = Number(data.total.value) || 0;
-        const rawPage = Number(route.query?.current_page);
-        const currentPage = rawPage >= 1 ? Math.floor(rawPage) : 1;
-
-        let pages = [];
-
-        if (total <= 5) {
-            pages = Array.from({ length: total }, (_, index) => index + 1);
-        } else if (currentPage <= 3) {
-            pages = [1, 2, 3, 4, 5];
-        } else if (currentPage >= total - 2) {
-            pages = [total - 4, total - 3, total - 2, total - 1, total];
-        } else {
-            pages = [
-                currentPage - 2,
-                currentPage - 1,
-                currentPage,
-                currentPage + 1,
-                currentPage + 2,
-            ];
-        }
-
-        return pages;
-    });
+    const searchAllField = ref(null);
+    const ignoreFields   = ref(['order_by', 'order_by_field_name','page','per_page', 'with_trashed', 'only_trashed', 'is_strict']);
+    const pageNumbers    = ref([]);
+    const per_page       = ref([]);
 
     watch(
-        () => route.query, (newQuery) => {
-            showClearSearchButton.value = false;
+        data,
+        (newData) => {
+            const items = newData?.[dataAttribute.value];
 
-            sortedByLabel.value = newQuery.order_by_field_name ?? 'id';
-            sortedByDirectionLabel.value = (newQuery.order_by === 'asc') ? 'Oldest' : 'Newest';
-
-            let queryParams = {};
-
-            for (const [key, value] of Object.entries(newQuery)) {
-                if (value !== null && typeof value !== 'object') {
-                    queryParams[key] = value;
-                }
+            if (! Array.isArray(items) || items.length === 0) {
+                pageNumbers.value = [];
+                return;
             }
 
-            for (const key of ignoreFields.value) {
-                delete queryParams[key];
-            }
+            per_page.value = newData.meta?.per_page;
 
-            for (const val of Object.values(queryParams)) {
-                if (val !== "") {
-                    showClearSearchButton.value = true;
-                    break;
-                }
+            const totalItems = Number(newData.meta?.total) || 0;
+            const perPage = Number(newData.meta?.per_page) || 15;
+            const lastPage = Number(newData.meta?.last_page) || Math.max(1, Math.ceil(totalItems / perPage));
+
+            const rawPage = Number(route.query?.current_page ?? newData.meta?.current_page);
+            const parsedPage = rawPage >= 1 ? Math.floor(rawPage) : 1;
+            const currentPage = Math.min(Math.max(parsedPage, 1), lastPage);
+
+            if (lastPage <= 5) {
+                pageNumbers.value = Array.from({ length: lastPage }, (_, index) => index + 1);
+            } else if (currentPage <= 3) {
+                pageNumbers.value = [1, 2, 3, 4, 5];
+            } else if (currentPage >= lastPage - 2) {
+                pageNumbers.value = [
+                    lastPage - 4,
+                    lastPage - 3,
+                    lastPage - 2,
+                    lastPage - 1,
+                    lastPage,
+                ];
+            } else {
+                pageNumbers.value = [
+                    currentPage - 2,
+                    currentPage - 1,
+                    currentPage,
+                    currentPage + 1,
+                    currentPage + 2,
+                ];
             }
-        },
-        { /*immediate: true,*/ deep: true }
+        }, { immediate: true }
     );
 
-    // const pageNumbers = computed(() => {
-    //     const total = Number(data.total.value) || 0;
-    //     const rawPage = Number(route.query?.current_page);
-    //     const currentPage = rawPage >= 1 ? Math.floor(rawPage) : 1;
+    // watch(
+    //     () => route.query,
+    //     (newQuery) => {
+    //         sortedByLabel.value = newQuery.order_by_field_name ?? 'id';
+    //         sortedByDirectionLabel.value = (newQuery.order_by === 'asc') ? 'Oldest' : 'Newest';
 
-    //     let pages = [];
+    //         let queryParams = {};
 
-    //     if (total <= 5) {
-    //         pages = Array.from({ length: total }, (_, index) => index + 1);
-    //     } else if (currentPage <= 3) {
-    //         pages = [1, 2, 3, 4, 5];
-    //     } else if (currentPage >= total - 2) {
-    //         pages = [total - 4, total - 3, total - 2, total - 1, total];
-    //     } else {
-    //         pages = [
-    //             currentPage - 2,
-    //             currentPage - 1,
-    //             currentPage,
-    //             currentPage + 1,
-    //             currentPage + 2,
-    //         ];
-    //     }
+    //         for (const [key, value] of Object.entries(newQuery)) {
+    //             if (value !== null && typeof value !== 'object') {
+    //                 queryParams[key] = value;
+    //             }
+    //         }
 
-    //     return pages;
-    // });
+    //         for (const key of ignoreFields.value) {
+    //             delete queryParams[key];
+    //         }
+
+    //         for (const val of Object.values(queryParams)) {
+    //             if (val !== "") {
+    //                 break;
+    //             }
+    //         }
+    //     },
+    //     { immediate: true, deep: true }
+    // );
 
     const isQueryTrue = (val) => {
         if (val === true || val === 'true' || val === '1' || val === 1) {
@@ -144,14 +120,41 @@
             }
         });
     }
+
+    const updatePerPage = () => {
+        fieldNames.value.with_trashed = isQueryTrue(route.query?.with_trashed);
+        fieldNames.value.only_trashed = isQueryTrue(route.query?.only_trashed);
+
+        for (const [key] of Object.entries(fieldNames.value)) {
+            if (! ignoreFields.value.includes(key)) {
+                fieldNames.value[key] = searchAllField.value;
+            }
+        }
+
+        router.push({
+            name: routeName.value,
+            query: {
+                page: 1,
+                per_page: per_page.value,
+                order_by: route.query?.order_by,
+                order_by_field_name: route.query?.order_by_field_name,
+                is_strict: route.query?.is_strict,
+                ...fieldNames.value
+            }
+        });
+    }
 </script>
 
 <template>
-    <div v-if="data?.[dataAttribute]?.length == 0" class="flex flex-col gap-3 border-t border-slate-200 px-4 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+    <div v-if="data?.[dataAttribute]?.length != 0" class="flex flex-col gap-3 border-t border-slate-200 px-4 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div class="flex items-center gap-2">
             <label for="users-per-page" class="text-xs font-medium text-slate-500 dark:text-slate-400">Items per page</label>
-            <select id="users-per-page" :value="perPage" @change="updatePerPage" class="h-10 rounded-lg border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 touch-manipulation">
-                <option v-for="page in pageNumbers" :key="page" :value="page">{{ page }}</option>
+            <select id="users-per-page" :value="per_page" @change="updatePerPage" class="h-10 rounded-lg border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 touch-manipulation">
+                <option :value="15">15</option>
+                <option :value="25">25</option>
+                <option :value="50">50</option>
+                <option :value="75">75</option>
+                <option :value="100">100</option>
             </select>
         </div>
 
