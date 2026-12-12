@@ -241,6 +241,7 @@
             populatePages() {
                 this.pageNumbers = [];
 
+                // this.meta.last_page > 10
                 if (this.pageCount) {
                     for (let i = 1; i <= this.meta.last_page; i++) {
                         this.pageNumbers.push(i);

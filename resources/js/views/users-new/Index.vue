@@ -173,7 +173,7 @@
                     </template>
                 </DataTable>
 
-                <!-- <Pagination :current-page="currentPage" :per-page="perPage" :total-pages="totalPages" :page-numbers="pageNumbers" :range-start="rangeStart" :range-end="rangeEnd" @update:per-page="perPage = $event; resetPage()" @go-to-page="goToPage" /> -->
+                <Pagination />
             </section>
         </div>
     </main>

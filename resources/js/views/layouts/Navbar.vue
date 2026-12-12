@@ -88,7 +88,7 @@
 
                     <div class="min-w-0">
                         <div class="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white">
-                            Scalespace Inc.
+                            ERP
                         </div>
                         <div class="truncate text-xs text-slate-500 dark:text-slate-400">
                             Administration Dashboard
