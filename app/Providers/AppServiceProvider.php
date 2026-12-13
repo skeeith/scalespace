@@ -21,5 +21,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         FormRequest::failOnUnknownFields();
+
+        \App\Models\Branch::observe(\App\Observers\BranchObserver::class);
+        \App\Models\CostCenter::observe(\App\Observers\CostCenterObserver::class);
+        \App\Models\User::observe(\App\Observers\UserObserver::class);
+        \App\Models\Warehouse::observe(\App\Observers\WarehouseObserver::class);
     }
 }

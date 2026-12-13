@@ -15,6 +15,7 @@ class Module extends Model
     /** @use HasFactory<\Database\Factories\ModuleFactory> */
     use HasFactory;
     use HasUuids;
+    use HasUuids;
 
     /**
      * Modules table.

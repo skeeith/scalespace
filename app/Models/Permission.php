@@ -4,7 +4,7 @@ namespace App\Models;
 
 use App\Traits\FilterRelationships;
 use App\Traits\Filtering;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use App\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Concerns\belongsToMany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -18,7 +18,7 @@ class Permission extends Model
     use FilterRelationships;
     /** @use HasFactory<\Database\Factories\PermissionFactory> */
     use HasFactory;
-    use HasUuids;
+    use HasUuid;
     use SoftDeletes;
 
     /**
@@ -39,6 +39,14 @@ class Permission extends Model
         'description',
         'module',
     ];
+
+    /**
+     * Get the route key for the model.
+     */
+    public function getRouteKeyName(): string
+    {
+        return 'uuid';
+    }
 
     /**
      * The permission is created by a user.

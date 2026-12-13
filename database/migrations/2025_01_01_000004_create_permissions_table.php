@@ -13,7 +13,8 @@ return new class extends Migration {
     public function up()
     {
         Schema::create('permissions', function (Blueprint $table) {
-            $table->uuid('id')->primary();
+            $table->id();
+            $table->uuid('uuid')->unique();
             $table->string('name');
             $table->string('display_name');
             $table->text('description')->nullable();

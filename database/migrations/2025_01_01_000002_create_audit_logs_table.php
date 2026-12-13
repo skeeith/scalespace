@@ -20,8 +20,8 @@ return new class extends Migration {
 
         Schema::create('audit_logs', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('created_by_id')->constrained(table: 'users')->onDelete('cascade');
-            $table->foreignUuid('updated_by_id')->nullable()->constrained(table: 'users')->onDelete('cascade');
+            $table->foreignId('created_by_id')->constrained(table: 'users')->onDelete('cascade');
+            $table->foreignId('updated_by_id')->nullable()->constrained(table: 'users')->onDelete('cascade');
             $table->string('module');
             $table->foreign('module')->references('name')->on('modules');
             $table->enum('action', ['Create', 'Read', 'Update', 'Delete', 'Restore', 'Force Delete']);

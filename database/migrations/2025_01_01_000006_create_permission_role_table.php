@@ -13,8 +13,8 @@ return new class extends Migration {
     public function up()
     {
         Schema::create('permission_role', function (Blueprint $table) {
-            $table->foreignUuid('permission_id')->constrained()->onDelete('cascade');
-            $table->foreignUuid('role_id')->constrained()->onDelete('cascade');
+            $table->foreignId('permission_id')->constrained()->onDelete('cascade');
+            $table->foreignId('role_id')->constrained()->onDelete('cascade');
             $table->unique(['permission_id', 'role_id']);
         });
     }

@@ -14,8 +14,9 @@ return new class extends Migration {
     {
         Schema::create('contacts', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('created_by_id')->constrained(table: 'users')->onDelete('cascade');
-            $table->foreignUuid('updated_by_id')->nullable()->constrained(table: 'users')->onDelete('cascade');
+            $table->uuid('uuid')->unique();
+            $table->foreignId('created_by_id')->constrained(table: 'users')->onDelete('cascade');
+            $table->foreignId('updated_by_id')->nullable()->constrained(table: 'users')->onDelete('cascade');
             $table->string('name');
             $table->string('email')->unique()->nullable();
             $table->string('mobile_number')->nullable();

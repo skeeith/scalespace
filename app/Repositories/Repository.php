@@ -32,8 +32,8 @@ abstract class Repository
      */
     public function search($request, $autoLoadRelationships = [])
     {
-        if (count($request->all()) == 0) {
-            return;
+        if (count($request->all()) == 0 || empty($request->all())) {
+            return [];
         }
 
         $limit = (isset($request->limit)) ? $request->limit : 15;
