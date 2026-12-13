@@ -33,7 +33,7 @@ const Dashboard = () => import('@/views/Dashboard.vue');
  * 
  */
 const UsersIndex       = () => import('@/views/users-new/Index.vue');
-const UsersCreate      = () => import('@/views/users/Create.vue');
+const UsersCreate      = () => import('@/views/users-new/Create.vue');
 const UsersView        = () => import('@/views/users/View.vue');
 const UsersEdit        = () => import('@/views/users/Edit.vue');
 // const UsersAssignRoles = () => import('@/views/users/AssignRoles.vue');

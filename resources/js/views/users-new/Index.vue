@@ -44,11 +44,10 @@
 
     const route = useRoute();
 
-    const action        = ref('View');
     const moduleName    = ref('Management');
+    const title         = ref('View Users');
     const singularName  = ref('User');
     const pluralName    = ref('Users');
-    const title         = ref('Users');
     const dataAttribute = ref('users');
 
     const checkForCustomPermissions = ref(false);
@@ -76,6 +75,7 @@
     // Provide for all child components
     provide('routeName', routeName);
     provide('routePrefixName', routePrefixName);
+
     provide('moduleName', moduleName);
     provide('singularName', singularName);
     provide('pluralName', pluralName);
