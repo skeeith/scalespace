@@ -17,7 +17,7 @@ return new class extends Migration {
             $table->uuid('uuid')->unique();
             $table->foreignId('created_by_id')->constrained(table: 'users');
             $table->foreignId('updated_by_id')->nullable()->constrained(table: 'users');
-            $table->foreignId('business_id')->constrained()->onUpdate('cascade')->onDelete('cascade');
+            $table->foreignId('business_id')->constrained(table: 'businesses');
             $table->string('name')->unique();
             $table->string('telephone_number')->nullable();
             $table->text('address')->nullable();

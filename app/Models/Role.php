@@ -34,6 +34,7 @@ class Role extends Model
     protected $fillable = [
         'created_by_id',
         'updated_by_id',
+        'business_id',
         'name',
         'display_name',
         'description',
