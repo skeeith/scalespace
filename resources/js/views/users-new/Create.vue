@@ -40,14 +40,14 @@
     ];
 
     const form = useForm('post', '/api/users', {
-        location_type: 'warehouse',
-        location_id: null,
-        name: '',
-        email: '',
-        password: '',
-        password_confirmation: '',
-        security_pin: '',
-        security_pin_confirmation: '',
+        // location_type: 'warehouse',
+        // location_id: null,
+        name: 'Darleen Cupang',
+        email: 'testing@gmail.com',
+        password: 'Abc1234567*',
+        password_confirmation: 'Abc1234567*',
+        security_pin: '123456',
+        security_pin_confirmation: '123456',
 
         mobile_number: '',
         telephone_number: '',

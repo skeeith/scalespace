@@ -38,9 +38,9 @@ class UserRepository extends Repository
     public function store($request)
     {
         return DB::transaction(function () use ($request) {
-            $user = $this->user->create($request->all());
+            $user = $this->user->create($request->validated());
 
-            $user->costCenterable()->create($user->toArray());
+            // $user->costCenterable()->create($user->toArray());
 
             return $user;
         });

@@ -1,7 +1,8 @@
 import _ from 'lodash';
 import { DateTime } from "luxon";
 import axios from 'axios';
-import { client } from 'laravel-precognition-vue';
+import { client } from 'laravel-precognition';
+import { axiosAdapter } from 'laravel-precognition/axios';
 // import { configureEcho } from "@laravel/echo-vue";
 
 window._ = _;
@@ -18,7 +19,7 @@ window.axios = axios;
 // window.axios.defaults.headers.common['Authorization'] = authToken;
 window.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
 
-// client.use(window.axios);
+client.useHttpClient(axiosAdapter(window.axios));
 
 /**
  * Echo exposes an expressive API for subscribing to channels and listening

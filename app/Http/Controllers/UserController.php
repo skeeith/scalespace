@@ -44,7 +44,7 @@ class UserController extends Controller
      */
     public function store(StoreUserRequest $request)
     {
-        if (! $user = $this->userRepository->store($request->validated())) {
+        if (! $user = $this->userRepository->store($request)) {
             return response()->json([
                 'message' => 'Failed to saved user',
             ], 500);
