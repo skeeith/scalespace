@@ -19,6 +19,7 @@ return new class extends Migration {
             $table->string('display_name');
             $table->text('description')->nullable();
             $table->string('module');
+            $table->foreign('module')->references('name')->on('modules')->cascadeOnUpdate()->restrictOnDelete();
             $table->timestamps();
             $table->softDeletes();
         });

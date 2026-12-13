@@ -17,12 +17,14 @@ class RoleSeeder extends Seeder
 
         Role::create([
             'created_by_id' => $id,
+            'business_id'   => 1,
             'name'          => 'super-administrator',
             'display_name'  => 'Super Administrator',
         ]);
 
         Role::create([
             'created_by_id' => $id,
+            'business_id'   => 1,
             'name'          => 'administrator',
             'display_name'  => 'Administrator',
         ]);

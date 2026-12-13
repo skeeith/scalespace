@@ -12,9 +12,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Business extends Model
 {
-    /** @use HasFactory<\Database\Factories\BusinessFactory> */
     use Filtering;
     use FilterRelationships;
+    /** @use HasFactory<\Database\Factories\BusinessFactory> */
     use HasFactory;
     use HasUuid;
     use SoftDeletes;

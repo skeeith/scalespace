@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -5,25 +6,23 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
-    /**
-     * Run the migrations.
-     *
-     * @return void
-     */
-    public function up()
+    public function up(): void
     {
         Schema::create('modules', function (Blueprint $table) {
-            $table->uuid('id')->primary();
+            $table->id();
+            $table->uuid('uuid')->unique();
             $table->string('name')->unique();
             $table->timestamps();
         });
 
         Schema::create('audit_logs', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignId('created_by_id')->constrained(table: 'users')->onDelete('cascade');
-            $table->foreignId('updated_by_id')->nullable()->constrained(table: 'users')->onDelete('cascade');
+            $table->id();
+            $table->uuid('uuid')->unique();
+            $table->foreignId('created_by_id')->constrained('users');
+            $table->foreignId('updated_by_id')->nullable()->constrained('users');
+            $table->foreignId('business_id')->constrained('businesses');
             $table->string('module');
-            $table->foreign('module')->references('name')->on('modules');
+            $table->foreign('module')->references('name')->on('modules')->cascadeOnUpdate()->restrictOnDelete();
             $table->enum('action', ['Create', 'Read', 'Update', 'Delete', 'Restore', 'Force Delete']);
             $table->text('data')->nullable();
             $table->text('description')->nullable();
@@ -32,14 +31,9 @@ return new class extends Migration {
         });
     }
 
-    /**
-     * Reverse the migrations.
-     *
-     * @return void
-     */
-    public function down()
+    public function down(): void
     {
-        Schema::dropIfExists('modules');
         Schema::dropIfExists('audit_logs');
+        Schema::dropIfExists('modules');
     }
 };

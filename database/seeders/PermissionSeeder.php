@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Module;
 use App\Models\Permission;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -17,11 +18,15 @@ class PermissionSeeder extends Seeder
          * General Permissions or Super Administrator Permissions
          *
          */
+        $module = Module::create([
+            'name' => 'all-modules',
+        ]);
+
         Permission::create([
             'name' => 'full-access-and-permssions',
             'display_name' => 'Full Access and Permissions',
             'description' => 'Full access and permissions for all modules',
-            'module' => 'All Modules',
+            'module' => $module->name,
         ]);
 
         $modules = [
@@ -30,10 +35,10 @@ class PermissionSeeder extends Seeder
             'bill-payments' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'view-prices'],
             'bills' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'view-prices'],
             'brands' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
-            'budgets' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
+            'budgets' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'view-prices'],
             'businesses' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
-            'charge-invoice-payments' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
-            'charge-invoices' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
+            'charge-invoice-payments' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'view-prices'],
+            'charge-invoices' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'view-prices'],
             'clusters' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
             'contacts' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
             'conversions' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
@@ -46,20 +51,20 @@ class PermissionSeeder extends Seeder
             'expenses' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
             'groups' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
             'industries' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
-            'invoice-payments' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
-            'invoices' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
+            'invoice-payments' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'view-prices'],
+            'invoices' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'view-prices'],
             'item-classifications' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
             'items' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'view-default-purchase-item-price', 'view-default-sale-item-price'],
             'item-types' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
             'measuring-masses' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
             'journals' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
             'permissions' => ['view'],
-            'purchase-item-prices' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
+            'purchase-item-prices' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'view-prices'],
             'purchase-orders' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'approve', 'cancel', 'view-prices'],
-            'quotaions' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
+            'quotaions' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'view-prices'],
             'receive-orders' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
-            'recurring-charge-invoices' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
-            'recurring-invoices' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
+            'recurring-charge-invoices' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'view-prices'],
+            'recurring-invoices' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'view-prices'],
             'roles' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete', 'assign-permissions-for'],
             'sale-item-prices' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
             'services' => ['create', 'view', 'update', 'delete', 'restore', 'force-delete'],
@@ -81,14 +86,18 @@ class PermissionSeeder extends Seeder
         $now = now();
 
         foreach ($modules as $moduleName => $modulePermissions) {
+            $module = Module::create([
+                'name' => $moduleName,
+            ]);
+
             foreach ($modulePermissions as $modulePermission) {
                 $name = $modulePermission . '-' . $moduleName;
                 $display = str_replace('-', ' ', $name);
                 $permission = [
-                    'id' => Str::uuid()->toString(),
+                    'uuid' => Str::uuid()->toString(),
                     'name' => $name,
                     'display_name' => ucwords($display),
-                    'module' => ucwords(str_replace('-', ' ', $moduleName)),
+                    'module' => $module->name,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
