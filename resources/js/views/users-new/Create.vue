@@ -6,11 +6,11 @@
     import Header from '@/components/new/Header.vue';
     import InputSearch from '@/components/new/InputSearch.vue';
 
+    const route = useRoute();
+
     const apiPath         = ref('/api/users');
     const routeName       = ref('users.index');
     const routePrefixName = ref('users');
-
-    const route = useRoute();
 
     const moduleName    = ref('Management');
     const action        = ref('Create');
@@ -18,27 +18,14 @@
     const pluralName    = ref('Users');
     const title         = ref('Create User');
 
-    const emit = defineEmits(['submit', 'cancel']);
-
-    const warehouses = [
-        { id: 1, name: 'Main Central Warehouse', code: 'WH-MAIN' },
-        { id: 2, name: 'North Distribution Hub', code: 'WH-NORTH' },
-        { id: 3, name: 'South Cold Storage', code: 'WH-SOUTH' },
-        { id: 4, name: 'Port Logistics Depot', code: 'WH-PORT' },
-    ];
-
-    const branches = [
-        { id: 101, name: 'Downtown Flagship Branch', code: 'BR-DT' },
-        { id: 102, name: 'Mall North Wing Branch', code: 'BR-MNW' },
-        { id: 103, name: 'Eastside Express Branch', code: 'BR-EAST' },
-        { id: 104, name: 'Westgate Retail Branch', code: 'BR-WEST' },
-    ];
-
     const locationOptions = [
         { value: 'warehouse', label: 'Warehouse' },
         { value: 'branch', label: 'Branch' },
         { value: 'all', label: 'All Location' },
     ];
+
+    const branches = ref([]);
+    const warehouses = ref([]);
 
     const fieldNames = reactive({
         userable_from_type: 'warehouse',
@@ -58,11 +45,11 @@
         zip_code: '',
     });
 
-    function handleFieldUpdate({ field, value }) {
-        if (field && field in fieldNames) {
-            fieldNames[field] = value ?? '';
-        }
-    }
+    // function handleFieldUpdate({ field, value }) {
+    //     if (field && field in fieldNames) {
+    //         fieldNames[field] = value ?? '';
+    //     }
+    // }
 
     const form = useForm('post', '/api/users', { ...fieldNames });
 
@@ -71,10 +58,6 @@
     const locationSearch = ref('');
     const showDropdown = ref(false);
     const clientErrors = reactive({});
-
-    const requiresLocationSearch = computed(
-        () => form.location_type === 'warehouse' || form.location_type === 'branch'
-    );
 
     const locationSourceList = computed(() =>
         form.location_type === 'warehouse' ? warehouses : branches
@@ -273,6 +256,58 @@
         },
         { deep: true }
     );
+
+    const MODEL_MAP = {
+        warehouse: 'App\\Models\\Warehouse',
+        branch: 'App\\Models\\Branch',
+        all: null,
+    };
+
+    const selectedLocationMode = ref('warehouse');
+
+    function syncUserableFromType(mode) {
+        const modelClass = MODEL_MAP[mode] ?? null;
+        fieldNames.userable_from_type = modelClass;
+        form.userable_from_type = modelClass;
+    }
+
+    syncUserableFromType(selectedLocationMode.value);
+
+    const requiresLocationSearch = computed(
+        () => selectedLocationMode.value === 'warehouse' || selectedLocationMode.value === 'branch'
+    );
+
+    const locationSearchConfig = computed(() => {
+        if (selectedLocationMode.value === 'warehouse') {
+            return {
+                label: 'Search Warehouse',
+                placeholder: 'Type to search warehouse..',
+                apiPath: '/api/warehouses/search',
+                dataSelector: 'warehouses',
+                errorKey: 'userable_from_id',
+            };
+        }
+
+        return {
+            label: 'Search Branch',
+            placeholder: 'Type to search branch..',
+            apiPath: '/api/branches/search',
+            dataSelector: 'branches',
+            errorKey: 'userable_from_id',
+        };
+    });
+
+    function handleFromTypeChange() {
+        syncUserableFromType(selectedLocationMode.value);
+
+        fieldNames.userable_from_id = null;
+        form.userable_from_id = null;
+
+        delete clientErrors.userable_from_id;
+        form.forgetError?.('userable_from_id');
+
+        validateField('userable_from_type');
+    }
 </script>
 
 <template>
@@ -295,190 +330,150 @@
                                 From <span class="text-red-500">*</span>
                             </legend>
                             <div class="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                                <label v-for="option in locationOptions" :key="option.value" :class="form.location_type === option.value ? 'border-blue-600 bg-blue-50/70 text-blue-900 ring-2 ring-blue-600/20 dark:border-blue-500 dark:bg-blue-950/40 dark:text-blue-200' : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-slate-600'" class="flex min-h-11 cursor-pointer select-none items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition touch-manipulation">
-                                    <input v-model="form.location_type" @change="validateField('location_type')" type="radio" name="location_type" :value="option.value" class="h-4 w-4 accent-blue-600" />
+                                <label v-for="option in locationOptions" :key="option.value" :class="selectedLocationMode === option.value ? 'border-blue-600 bg-blue-50/70 text-blue-900 ring-2 ring-blue-600/20 dark:border-blue-500 dark:bg-blue-950/40 dark:text-blue-200' : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-slate-600'" class="flex min-h-11 cursor-pointer select-none items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition touch-manipulation">
+                                    <input v-model="selectedLocationMode" @change="handleFromTypeChange" type="radio" name="from_location_mode" :value="option.value" class="h-4 w-4 accent-blue-600" />
                                     <span>{{ option.label }}</span>
                                 </label>
                             </div>
-                            <p v-if="getError('location_type')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('location_type') }}</p>
+                            <p v-if="getError('userable_from_type')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('userable_from_type') }}</p>
                         </fieldset>
 
-                        <!-- Conditional Search Input for Warehouse or Branch ("All Location" hides this) -->
-                        <div v-if="requiresLocationSearch" class="relative pt-1">
-                            <label for="location_search" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                Search {{ form.location_type === 'warehouse' ? 'Warehouse' : 'Branch' }} <span class="text-red-500">*</span>
-                            </label>
-                            <input id="location_search" v-model="locationSearch" @focus="showDropdown = true" @input="handleLocationInput" @blur="validateField('location_id')" @keydown="handleLocationKeydown" type="search" role="combobox" :aria-expanded="showDropdown" aria-autocomplete="list" :aria-activedescendant="showDropdown && filteredLocations[highlightedIndex] ? `location-option-${filteredLocations[highlightedIndex].id}` : undefined" autocomplete="off" :placeholder="`Type to search ${form.location_type === 'warehouse' ? 'warehouses' : 'branches'}...`" :class="getError('location_id') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
+                        <InputSearch v-if="requiresLocationSearch" :key="selectedLocationMode" v-model="fieldNames.userable_from_id" :target-object="fieldNames" :sync-target="form" field-to-update="userable_from_id" selected-field-to-use-for-update="id" :cleared-value="null" :label="locationSearchConfig.label" :required="true" :api-path="locationSearchConfig.apiPath" :placeholder="locationSearchConfig.placeholder" :display-attribute="['name', 'code']" selected-attribute-to-search="name" :data-selector="locationSearchConfig.dataSelector" :query-params="{ active: 1 }" :error="getError(locationSearchConfig.errorKey)" @update:field="({ field }) => validateField(field)" />
+                        </div>
 
-                            <!-- Dropdown Results -->
-                            <div v-if="showDropdown" role="listbox" class="absolute z-20 mt-1.5 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
-                                <template v-if="filteredLocations.length > 0">
-                                    <button v-for="(item, index) in filteredLocations" :id="`location-option-${item.id}`" :key="item.id" type="button" role="option" :aria-selected="index === highlightedIndex" @mouseenter="highlightedIndex = index" @click="selectLocation(item)" :class="index === highlightedIndex ? 'bg-blue-50 text-blue-700 dark:bg-slate-800 dark:text-blue-300' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-blue-300'" class="flex min-h-11 w-full items-center justify-between px-3.5 py-2 text-left text-sm transition touch-manipulation">
-                                        <span class="font-medium">{{ item.name ?? item.label }}</span>
-                                        <span v-if="item.code" class="ml-2 rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">{{ item.code }}</span>
-                                    </button>
-                                </template>
-                                <p v-else class="px-3.5 py-3 text-sm text-slate-500 dark:text-slate-400">
-                                    No matching {{ form.location_type === 'warehouse' ? 'warehouses' : 'branches' }} found.
-                                </p>
+                        <!-- Name & Email -->
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="name" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Name <span class="text-red-500">*</span>
+                                </label>
+                                <input id="name" v-model="form.name" @input="handleFieldInput('name')" @blur="validateField('name')" type="text" autocomplete="name" placeholder="Enter full name" :class="getError('name') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
+                                <p v-if="getError('name')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('name') }}</p>
                             </div>
 
-                            <p v-if="getError('location_id')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('location_id') }}</p>
+                            <div>
+                                <label for="email" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Email Address <span class="text-red-500">*</span>
+                                </label>
+                                <input id="email" v-model="form.email" @input="handleFieldInput('email')" @blur="validateField('email')" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com" :class="getError('email') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
+                                <p v-if="getError('email')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('email') }}</p>
+                            </div>
+                        </div>
+
+                        <!-- Password & Password Confirmation -->
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="password" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Password <span class="text-red-500">*</span>
+                                </label>
+                                <input id="password" v-model="form.password" @input="handleFieldInput('password')" @blur="validateField('password')" type="password" autocomplete="new-password" placeholder="Enter password" :class="getError('password') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
+                                <p v-if="getError('password')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('password') }}</p>
+                            </div>
+
+                            <div>
+                                <label for="password_confirmation" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Password Confirmation <span class="text-red-500">*</span>
+                                </label>
+                                <input id="password_confirmation" v-model="form.password_confirmation" @input="handleFieldInput('password_confirmation')" @blur="validateField('password_confirmation')" type="password" autocomplete="new-password" placeholder="Re-enter password" :class="getError('password_confirmation') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
+                                <p v-if="getError('password_confirmation')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('password_confirmation') }}</p>
+                            </div>
+                        </div>
+
+                        <!-- Security Pin & Security Pin Confirmation -->
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="security_pin" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Security Pin <span class="text-red-500">*</span>
+                                </label>
+                                <input id="security_pin" v-model="form.security_pin" @input="handleFieldInput('security_pin')" @blur="validateField('security_pin')" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Enter security PIN" :class="getError('security_pin') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
+                                <p v-if="getError('security_pin')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('security_pin') }}</p>
+                            </div>
+
+                            <div>
+                                <label for="security_pin_confirmation" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Security Pin Confirmation <span class="text-red-500">*</span>
+                                </label>
+                                <input id="security_pin_confirmation" v-model="form.security_pin_confirmation" @input="handleFieldInput('security_pin_confirmation')" @blur="validateField('security_pin_confirmation')" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Re-enter security PIN" :class="getError('security_pin_confirmation') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
+                                <p v-if="getError('security_pin_confirmation')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('security_pin_confirmation') }}</p>
+                            </div>
                         </div>
                     </div>
 
-                    <InputSearch
-                    v-model="fieldNames.user_id"
-                    :target-object="fieldNames"
-                    :sync-target="form"
-                    field-to-update="user_id"
-                    selected-field-to-use-for-update="id"
-                    cleared-value=""
-                    label="Select User"
-                    :required="true"
-                    api-path="/api/users/search"
-                    placeholder="Type to search user..."
-                    :display-attribute="['name', 'email']"
-                    selected-attribute-to-search="name"
-                    data-selector="users"
-                    :query-params="{ active: 1 }"
-                    :error="getError('user_id')"
-                    @update:field="({ field }) => validateField(field)"
-                    />
-
-                    <!-- Name & Email -->
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label for="name" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                Name <span class="text-red-500">*</span>
-                            </label>
-                            <input id="name" v-model="form.name" @input="handleFieldInput('name')" @blur="validateField('name')" type="text" autocomplete="name" placeholder="Enter full name" :class="getError('name') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
-                            <p v-if="getError('name')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('name') }}</p>
+                    <!-- Optional Section -->
+                    <div class="space-y-4">
+                        <div class="border-b border-slate-200 pb-3 dark:border-slate-800">
+                            <h2 class="text-base font-bold text-slate-900 dark:text-white">Contact & Address Details</h2>
+                            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">All fields in this section are optional.</p>
                         </div>
 
-                        <div>
-                            <label for="email" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                Email Address <span class="text-red-500">*</span>
-                            </label>
-                            <input id="email" v-model="form.email" @input="handleFieldInput('email')" @blur="validateField('email')" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com" :class="getError('email') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
-                            <p v-if="getError('email')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('email') }}</p>
-                        </div>
-                    </div>
+                        <!-- Mobile Number & Telephone Number -->
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="mobile_number" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Mobile Number
+                                </label>
+                                <input id="mobile_number" v-model="form.mobile_number" @input="handleFieldInput('mobile_number')" @blur="validateField('mobile_number')" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. +63 917 123 4567" class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
+                                <p v-if="getError('mobile_number')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('mobile_number') }}</p>
+                            </div>
 
-                    <!-- Password & Password Confirmation -->
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label for="password" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                Password <span class="text-red-500">*</span>
-                            </label>
-                            <input id="password" v-model="form.password" @input="handleFieldInput('password')" @blur="validateField('password')" type="password" autocomplete="new-password" placeholder="Enter password" :class="getError('password') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
-                            <p v-if="getError('password')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('password') }}</p>
-                        </div>
-
-                        <div>
-                            <label for="password_confirmation" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                Password Confirmation <span class="text-red-500">*</span>
-                            </label>
-                            <input id="password_confirmation" v-model="form.password_confirmation" @input="handleFieldInput('password_confirmation')" @blur="validateField('password_confirmation')" type="password" autocomplete="new-password" placeholder="Re-enter password" :class="getError('password_confirmation') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
-                            <p v-if="getError('password_confirmation')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('password_confirmation') }}</p>
-                        </div>
-                    </div>
-
-                    <!-- Security Pin & Security Pin Confirmation -->
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label for="security_pin" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                Security Pin <span class="text-red-500">*</span>
-                            </label>
-                            <input id="security_pin" v-model="form.security_pin" @input="handleFieldInput('security_pin')" @blur="validateField('security_pin')" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Enter security PIN" :class="getError('security_pin') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
-                            <p v-if="getError('security_pin')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('security_pin') }}</p>
+                            <div>
+                                <label for="telephone_number" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Telephone Number
+                                </label>
+                                <input id="telephone_number" v-model="form.telephone_number" @input="handleFieldInput('telephone_number')" @blur="validateField('telephone_number')" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. (034) 123-4567" class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
+                                <p v-if="getError('telephone_number')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('telephone_number') }}</p>
+                            </div>
                         </div>
 
+                        <!-- Address -->
                         <div>
-                            <label for="security_pin_confirmation" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                Security Pin Confirmation <span class="text-red-500">*</span>
+                            <label for="address" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                Address
                             </label>
-                            <input id="security_pin_confirmation" v-model="form.security_pin_confirmation" @input="handleFieldInput('security_pin_confirmation')" @blur="validateField('security_pin_confirmation')" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Re-enter security PIN" :class="getError('security_pin_confirmation') ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10 dark:border-slate-700'" class="h-11 w-full rounded-xl border bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 sm:text-sm dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
-                            <p v-if="getError('security_pin_confirmation')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('security_pin_confirmation') }}</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Optional Section -->
-                <div class="space-y-4">
-                    <div class="border-b border-slate-200 pb-3 dark:border-slate-800">
-                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Contact & Address Details</h2>
-                        <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">All fields in this section are optional.</p>
-                    </div>
-
-                    <!-- Mobile Number & Telephone Number -->
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label for="mobile_number" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                Mobile Number
-                            </label>
-                            <input id="mobile_number" v-model="form.mobile_number" @input="handleFieldInput('mobile_number')" @blur="validateField('mobile_number')" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. +63 917 123 4567" class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
-                            <p v-if="getError('mobile_number')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('mobile_number') }}</p>
+                            <textarea id="address" v-model="form.address" @input="handleFieldInput('address')" @blur="validateField('address')" rows="3" autocomplete="street-address" placeholder="Street, building, or subdivision" class="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950"></textarea>
+                            <p v-if="getError('address')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('address') }}</p>
                         </div>
 
-                        <div>
-                            <label for="telephone_number" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                Telephone Number
-                            </label>
-                            <input id="telephone_number" v-model="form.telephone_number" @input="handleFieldInput('telephone_number')" @blur="validateField('telephone_number')" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. (034) 123-4567" class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
-                            <p v-if="getError('telephone_number')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('telephone_number') }}</p>
+                        <!-- City, Province & Zip Code -->
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <div>
+                                <label for="city" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    City
+                                </label>
+                                <input id="city" v-model="form.city" @input="handleFieldInput('city')" @blur="validateField('city')" type="text" autocomplete="address-level2" placeholder="City / Municipality" class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
+                                <p v-if="getError('city')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('city') }}</p>
+                            </div>
+
+                            <div>
+                                <label for="province" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Province
+                                </label>
+                                <input id="province" v-model="form.province" @input="handleFieldInput('province')" @blur="validateField('province')" type="text" autocomplete="address-level1" placeholder="Province / State" class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
+                                <p v-if="getError('province')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('province') }}</p>
+                            </div>
+
+                            <div>
+                                <label for="zip_code" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Zip Code
+                                </label>
+                                <input id="zip_code" v-model="form.zip_code" @input="handleFieldInput('zip_code')" @blur="validateField('zip_code')" type="text" inputmode="numeric" autocomplete="postal-code" placeholder="Zip / Postal code" class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
+                                <p v-if="getError('zip_code')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('zip_code') }}</p>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Address -->
-                    <div>
-                        <label for="address" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                            Address
-                        </label>
-                        <textarea id="address" v-model="form.address" @input="handleFieldInput('address')" @blur="validateField('address')" rows="3" autocomplete="street-address" placeholder="Street, building, or subdivision" class="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950"></textarea>
-                        <p v-if="getError('address')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('address') }}</p>
+                    <!-- Form Actions -->
+                    <div class="flex flex-col-reverse gap-2.5 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end dark:border-slate-800">
+                        <button type="button" @click="$router.back()" class="inline-flex min-h-11 w-full select-none items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/10 sm:w-auto touch-manipulation dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800">
+                            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                            <span>Back</span>
+                        </button>
+                        <button type="submit" :disabled="form.processing" class="inline-flex min-h-11 w-full select-none items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto touch-manipulation">
+                            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                            <span>{{ form.processing ? 'Saving...' : 'Create User' }}</span>
+                        </button>
                     </div>
-
-                    <!-- City, Province & Zip Code -->
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <label for="city" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                City
-                            </label>
-                            <input id="city" v-model="form.city" @input="handleFieldInput('city')" @blur="validateField('city')" type="text" autocomplete="address-level2" placeholder="City / Municipality" class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
-                            <p v-if="getError('city')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('city') }}</p>
-                        </div>
-
-                        <div>
-                            <label for="province" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                Province
-                            </label>
-                            <input id="province" v-model="form.province" @input="handleFieldInput('province')" @blur="validateField('province')" type="text" autocomplete="address-level1" placeholder="Province / State" class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
-                            <p v-if="getError('province')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('province') }}</p>
-                        </div>
-
-                        <div>
-                            <label for="zip_code" class="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                Zip Code
-                            </label>
-                            <input id="zip_code" v-model="form.zip_code" @input="handleFieldInput('zip_code')" @blur="validateField('zip_code')" type="text" inputmode="numeric" autocomplete="postal-code" placeholder="Zip / Postal code" class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-950" />
-                            <p v-if="getError('zip_code')" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ getError('zip_code') }}</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Form Actions -->
-                <div class="flex flex-col-reverse gap-2.5 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end dark:border-slate-800">
-                    <button type="button" @click="$router.back()" class="inline-flex min-h-11 w-full select-none items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/10 sm:w-auto touch-manipulation dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800">
-                        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                        <span>Back</span>
-                    </button>
-                    <button type="submit" :disabled="form.processing" class="inline-flex min-h-11 w-full select-none items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto touch-manipulation">
-                        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                        <span>{{ form.processing ? 'Saving...' : 'Create User' }}</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </main>
-</template>
+                </form>
+            </div>
+        </main>
+    </template>
