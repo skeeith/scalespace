@@ -80,6 +80,10 @@
             type: String,
             default: '',
         },
+        updateOnNavigate: {
+            type: Boolean,
+            default: false,
+        },
     });
 
     const emit = defineEmits(['update:modelValue', 'update:field', 'select', 'clear']);
@@ -97,6 +101,9 @@
     const selectedItem = ref(null);
 
     let abortController = null;
+    let suppressSearchOnUpdate = false;
+    let lastSerializedQueryParams = JSON.stringify(props.queryParams ?? {});
+    let lastSearchAttr = props.selectedAttributeToSearch;
 
     const hasClearableValue = computed(() => {
         const hasText = String(searchQuery.value ?? '').length > 0;
@@ -224,6 +231,10 @@
     }
 
     async function fetchResults(term) {
+        if (suppressSearchOnUpdate) {
+            return;
+        }
+
         if (term.trim().length < props.minChars) {
             items.value = [];
             hasSearched.value = false;
@@ -282,6 +293,10 @@
     }
 
     function handleInput() {
+        if (suppressSearchOnUpdate) {
+            return;
+        }
+
         showDropdown.value = true;
         highlightedIndex.value = 0;
 
@@ -297,22 +312,42 @@
         debouncedFetch(searchQuery.value);
     }
 
-    function selectItem(item) {
-        selectedItem.value = item;
-        searchQuery.value = getSelectedText(item);
-        showDropdown.value = false;
-
-        let emittedValue = item;
-        if (props.selectedFieldToUseForUpdate) {
-            emittedValue = resolvePath(item, props.selectedFieldToUseForUpdate);
+    function applySelectionState(item, { closeDropdown = false } = {}) {
+        if (!item) {
+            return;
         }
 
-        emitFieldUpdate(emittedValue);
-        emit('select', {
-            item,
-            field: props.fieldToUpdate,
-            value: emittedValue,
-        });
+        debouncedFetch.cancel();
+        suppressSearchOnUpdate = true;
+
+        try {
+            selectedItem.value = item;
+            searchQuery.value = getSelectedText(item);
+
+            if (closeDropdown) {
+                showDropdown.value = false;
+            }
+
+            let emittedValue = item;
+            if (props.selectedFieldToUseForUpdate) {
+                emittedValue = resolvePath(item, props.selectedFieldToUseForUpdate);
+            }
+
+            emitFieldUpdate(emittedValue);
+            emit('select', {
+                item,
+                field: props.fieldToUpdate,
+                value: emittedValue,
+            });
+        } finally {
+            queueMicrotask(() => {
+                suppressSearchOnUpdate = false;
+            });
+        }
+    }
+
+    function selectItem(item) {
+        applySelectionState(item, { closeDropdown: true });
     }
 
     function scrollHighlightedIntoView() {
@@ -328,10 +363,25 @@
     }
 
     function handleKeydown(event) {
-        if (!showDropdown.value && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-            showDropdown.value = true;
-            if (!hasSearched.value) {
-                fetchResults(searchQuery.value);
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            debouncedFetch.cancel();
+
+            if (!showDropdown.value) {
+                showDropdown.value = true;
+                return;
+            }
+
+            if (items.value.length > 0) {
+                highlightedIndex.value = event.key === 'ArrowDown'
+                    ? (highlightedIndex.value + 1) % items.value.length
+                    : (highlightedIndex.value - 1 + items.value.length) % items.value.length;
+
+                scrollHighlightedIntoView();
+
+                if (props.updateOnNavigate) {
+                    applySelectionState(items.value[highlightedIndex.value], { closeDropdown: false });
+                }
             }
             return;
         }
@@ -341,23 +391,6 @@
         }
 
         switch (event.key) {
-        case 'ArrowDown':
-            event.preventDefault();
-            if (items.value.length > 0) {
-                highlightedIndex.value = (highlightedIndex.value + 1) % items.value.length;
-                scrollHighlightedIntoView();
-            }
-            break;
-
-        case 'ArrowUp':
-            event.preventDefault();
-            if (items.value.length > 0) {
-                highlightedIndex.value =
-                (highlightedIndex.value - 1 + items.value.length) % items.value.length;
-                scrollHighlightedIntoView();
-            }
-            break;
-
         case 'Enter':
             if (items.value.length > 0 && items.value[highlightedIndex.value]) {
                 event.preventDefault();
@@ -386,17 +419,17 @@
         () => props.modelValue,
         (newVal) => {
             const isCleared =
-            newVal === null ||
-            newVal === undefined ||
-            newVal === '' ||
-            newVal === props.clearedValue;
+                newVal === null ||
+                newVal === undefined ||
+                newVal === '' ||
+                newVal === props.clearedValue;
 
             if (isCleared) {
                 resetInternalState();
             } else if (selectedItem.value) {
                 const selectedVal = props.selectedFieldToUseForUpdate
-                ? resolvePath(selectedItem.value, props.selectedFieldToUseForUpdate)
-                : selectedItem.value;
+                    ? resolvePath(selectedItem.value, props.selectedFieldToUseForUpdate)
+                    : selectedItem.value;
 
                 if (selectedVal !== newVal) {
                     selectedItem.value = null;
@@ -417,9 +450,20 @@
 
     watch(
         [() => props.queryParams, () => props.selectedAttributeToSearch],
-        () => {
+        ([nextParams, nextAttr]) => {
+            const serializedParams = JSON.stringify(nextParams ?? {});
+            const paramsChanged = serializedParams !== lastSerializedQueryParams;
+            const attrChanged = nextAttr !== lastSearchAttr;
+
+            lastSerializedQueryParams = serializedParams;
+            lastSearchAttr = nextAttr;
+
+            if (!paramsChanged && !attrChanged) {
+                return;
+            }
+
             hasSearched.value = false;
-            if (showDropdown.value) {
+            if (showDropdown.value && !suppressSearchOnUpdate) {
                 fetchResults(searchQuery.value);
             }
         },
