@@ -7,6 +7,7 @@
     import InputSearch from '@/components/new/InputSearch.vue';
 
     const route = useRoute();
+    const router = useRouter();
 
     const apiPath         = ref('/api/users');
     const routeName       = ref('users.index');
@@ -21,7 +22,7 @@
     const fieldNames = reactive({
         userable_from_type: 'warehouse',
         userable_from_id: null,
-        name: 'Darleen Cupang',
+        name: 'John Doe',
         email: 'testing@gmail.com',
         password: 'Abc1234567*',
         password_confirmation: 'Abc1234567*',
@@ -53,7 +54,7 @@
     }
 
     function handleFieldInput(field) {
-        if (!field) return;
+        if (! field) return;
 
         if (clientErrors[field]) {
             delete clientErrors[field];
@@ -65,9 +66,18 @@
     }
 
     function firstMessage(err) {
-        if (!err) return '';
-        if (Array.isArray(err)) return err[0] ?? '';
-        if (typeof err === 'string') return err;
+        if (! err) {
+            return '';
+        }
+
+        if (Array.isArray(err)) {
+            return err[0] ?? '';
+        }
+
+        if (typeof err === 'string') {
+            return err;
+        }
+
         return '';
     }
 
@@ -78,53 +88,6 @@
             firstMessage(clientErrors?.[field]) ||
             ''
         );
-    }
-
-    function validateForm() {
-        Object.keys(clientErrors).forEach((key) => delete clientErrors[key]);
-
-        if (requiresLocationSearch.value && !form.location_id) {
-            clientErrors.location_id = `Please select a ${form.location_type}.`;
-        }
-        if (!form.name.trim()) {
-            clientErrors.name = 'Name is required.';
-        }
-        if (!form.email.trim()) {
-            clientErrors.email = 'Email address is required.';
-        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-            clientErrors.email = 'Please enter a valid email address.';
-        }
-        if (!form.password) {
-            clientErrors.password = 'Password is required.';
-        } else if (form.password.length < 8) {
-            clientErrors.password = 'Password must be at least 8 characters.';
-        }
-        if (!form.password_confirmation) {
-            clientErrors.password_confirmation = 'Please confirm your password.';
-        } else if (form.password !== form.password_confirmation) {
-            clientErrors.password_confirmation = 'Passwords do not match.';
-        }
-        if (!form.security_pin.trim()) {
-            clientErrors.security_pin = 'Security PIN is required.';
-        } else if (!/^\d{4,6}$/.test(form.security_pin.trim())) {
-            clientErrors.security_pin = 'Security PIN must be 4 to 6 digits.';
-        }
-        if (!form.security_pin_confirmation.trim()) {
-            clientErrors.security_pin_confirmation = 'Please confirm your security PIN.';
-        } else if (form.security_pin !== form.security_pin_confirmation) {
-            clientErrors.security_pin_confirmation = 'Security PINs do not match.';
-        }
-
-        return Object.keys(clientErrors).length === 0;
-    }
-
-    function handleSubmit() {
-        if (!validateForm()) return;
-
-        emit('submit', {
-            ...form,
-            location_id: form.location_type === 'all' ? null : form.location_id,
-        });
     }
 
     const showDropdown = ref(false);
@@ -162,12 +125,22 @@
 
     const submit = () => form.submit().then((response) => {
         const status = response?.status;
+
         if (status === 200 || status === 201) {
             form.reset();
+
             window.Broadcast.$emit('ToastMessage', {
-                toastTitle: 'Success',
-                toastMessage: `${toastSubject.value} created successfully`,
-                toastType: 'success',
+                title: 'Success',
+                message: `${singularName.value} created successfully`,
+                type: 'success',
+            });
+
+            router.push({
+                name: routeName.value,
+                query: {
+                    page: 1,
+                    per_page: 15
+                }
             });
         }
     }).catch((error) => {
@@ -416,6 +389,7 @@
                         <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
                         <span>Back</span>
                     </button>
+
                     <button type="submit" :disabled="form.processing" class="inline-flex min-h-11 w-full select-none items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto touch-manipulation">
                         <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round" stroke-linejoin="round" /></svg>
                         <span>{{ form.processing ? 'Saving...' : 'Create User' }}</span>

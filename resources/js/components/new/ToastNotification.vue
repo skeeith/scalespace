@@ -11,49 +11,52 @@
     const show = ref(false);
     const title = ref('');
     const message = ref('');
-const type = ref('success'); // 'success' | 'error' | 'info'
+    const type = ref('success');
 
-let timerId = null;
+    let timerId = null;
 
-function clearTimer() {
-    if (timerId) {
-        clearTimeout(timerId);
-        timerId = null;
-    }
-}
-
-function dismiss() {
-    clearTimer();
-    show.value = false;
-}
-
-function handleToastMessage(event = {}) {
-    title.value = event.toastTitle ?? event.title ?? '';
-    message.value = event.toastMessage ?? event.message ?? '';
-    type.value = event.toastType ?? event.type ?? 'success';
-
-    const ms = event.duration ?? props.duration;
-
-    show.value = false;
-    requestAnimationFrame(() => {
-        show.value = true;
-        clearTimer();
-        if (ms > 0) {
-            timerId = setTimeout(() => {
-                dismiss();
-            }, ms);
+    function clearTimer() {
+        if (timerId) {
+            clearTimeout(timerId);
+            timerId = null;
         }
+    }
+
+    function dismiss() {
+        clearTimer();
+        show.value = false;
+    }
+
+    function handleToastMessage(event = {}) {
+        title.value = event.toastTitle ?? event.title ?? '';
+        message.value = event.toastMessage ?? event.message ?? '';
+        type.value = event.toastType ?? event.type ?? 'success';
+
+        const millisecond = event.duration ?? props.duration;
+
+        show.value = false;
+
+        requestAnimationFrame(() => {
+            show.value = true;
+
+            clearTimer();
+
+            if (millisecond > 0) {
+                timerId = setTimeout(() => {
+                    dismiss();
+                }, millisecond);
+            }
+        });
+    }
+
+    onMounted(() => {
+        window.Broadcast.$on('ToastMessage', handleToastMessage);
     });
-}
 
-onMounted(() => {
-    window.Broadcast?.$on('ToastMessage', handleToastMessage);
-});
-
-onBeforeUnmount(() => {
-    window.Broadcast?.off('ToastMessage', handleToastMessage);
-    clearTimer();
-});
+    onBeforeUnmount(() => {
+        window.Broadcast.off('ToastMessage', handleToastMessage);
+        clearTimer();
+    });
 </script>
 
 <template>

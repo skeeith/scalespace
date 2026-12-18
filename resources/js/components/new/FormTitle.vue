@@ -98,8 +98,6 @@
     );
 
     const clearSearch = () => {
-        // this.$parent.$refs.searchModal.clearParameters();
-
         searchAllField.value = '';
 
         fieldNames.value.with_trashed = false;
@@ -134,8 +132,6 @@
             }
         }
 
-        // this.$parent.showProgress = true;
-
         fieldNames.value.with_trashed = isQueryTrue(value) ? undefined : true;
         fieldNames.value.only_trashed = undefined;
 
@@ -158,8 +154,6 @@
                 fieldNames.value[key] = searchAllField.value;
             }
         }
-
-        // this.$parent.showProgress = true;
         
         fieldNames.value.with_trashed = undefined;
         fieldNames.value.only_trashed = isQueryTrue(value) ? undefined : true;
