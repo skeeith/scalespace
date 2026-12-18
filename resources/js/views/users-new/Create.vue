@@ -160,11 +160,20 @@
         handleFieldInput('location_id');
     }
 
-    const submit = () => form.submit().then(response => {
-        form.reset();
-        alert('User created.');
-    }).catch(error => {
-        alert('An error occurred.');
+    const submit = () => form.submit().then((response) => {
+        const status = response?.status;
+        if (status === 200 || status === 201) {
+            form.reset();
+            window.Broadcast.$emit('ToastMessage', {
+                toastTitle: 'Success',
+                toastMessage: `${toastSubject.value} created successfully`,
+                toastType: 'success',
+            });
+        }
+    }).catch((error) => {
+        if (error?.response?.data?.errors) {
+            Object.assign(serverErrors, error.response.data.errors);
+        }
     });
 
     provide('routeName', routeName);

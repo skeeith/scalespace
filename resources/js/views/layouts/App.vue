@@ -4,6 +4,7 @@
     import Navbar from '@/views/layouts/Navbar.vue';
     // import Users from '@/views/Users.vue'
     import Index from '@/views/users-new/Index.vue';
+    import ToastNotification from '@/components/new/ToastNotification.vue';
 
     const DESKTOP_BREAKPOINT = 1024;
 
@@ -149,6 +150,8 @@
                 </router-view>
             </main>
         </div>
+
+        <ToastNotification></ToastNotification>
     </div>
 </template>
 
